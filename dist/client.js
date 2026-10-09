@@ -26,14 +26,20 @@ var CSS = [
   "[data-dyx-workspace-open='true']{grid-template-columns:var(--dyx-sidebar-track,280px) minmax(0,1fr) var(--dyx-workspace-width,480px)!important}[data-dyx-workspace-open='true'] [data-side='details']{left:calc(100% - var(--dyx-workspace-width,480px))!important}",
   ".dyx-resize-handle{position:absolute;z-index:50;inset:0 auto 0 0;width:8px;cursor:col-resize;touch-action:none;outline:0}.dyx-resize-handle::after{content:'';position:absolute;inset:0 auto 0 0;width:2px;background:transparent;transition:background .15s}.dyx-resize-handle:hover::after,.dyx-resize-handle:focus-visible::after,.dyx-resize-handle.active::after{background:var(--dyx-brand)}.dyx-resizing,.dyx-resizing *{cursor:col-resize!important;user-select:none!important}",
   ".dyx-preview-host{position:fixed;inset:12px 12px 12px auto;width:min(520px,calc(100vw - 24px));z-index:2147482500;overflow:hidden;border-radius:12px;box-shadow:var(--dyx-shadow)}",
-  ".dyx-root{position:relative;width:100%;height:100%;min-height:0;container-type:inline-size;font:13.5px/1.55 -apple-system,BlinkMacSystemFont,'Segoe UI','PingFang SC','Microsoft YaHei',sans-serif;color:var(--dyx-text);pointer-events:auto}",
+  // --dyx-titlebar-top：Windows 宿主窗口顶部原生标题栏（全宽拖拽条 + 右上角最小化/最大化/
+  // 关闭按钮，高 40px）占用的高度，由 JS 判定设备后写入 documentElement，面板、弹窗与
+  // 图片预览整体下移避让；其余平台不写入，按 0 处理。no-drag：宿主在窗口顶部铺了一条
+  // 全宽拖拽区（app-region:drag，高 40px），拖拽区域的计算与 z 序无关（并集 drag 后差集
+  // no-drag），面板虽画在其上，但不标 no-drag 时顶部区域内的点击会被系统当作拖窗口吃掉
+  // （Mac 无此拖拽条，不受影响）。
+  ".dyx-root{-webkit-app-region:no-drag;position:relative;width:100%;height:100%;min-height:0;container-type:inline-size;font:13.5px/1.55 -apple-system,BlinkMacSystemFont,'Segoe UI','PingFang SC','Microsoft YaHei',sans-serif;color:var(--dyx-text);pointer-events:auto}",
   ".dyx-root button:focus-visible,.dyx-root [tabindex]:focus-visible{outline:2px solid var(--dyx-brand);outline-offset:1px}",
   ".dyx-sidebar-trigger{position:relative;width:100%;min-height:34px;padding:7px 10px;display:flex;align-items:center;justify-content:center;gap:8px;border:0;border-radius:8px;color:inherit;background:transparent;cursor:pointer;font:inherit;font-size:13px}.dyx-sidebar-trigger:hover{color:var(--dyx-brand);background:var(--dyx-brand-weak)}.dyx-sidebar-trigger[data-wide='true']{justify-content:flex-start}.dyx-sidebar-trigger-mark{width:20px;height:20px;flex:none;display:grid;place-items:center;border-radius:6px;color:#fff;background:linear-gradient(135deg,#4c8dff,#2f6bed);font-size:11px;font-weight:700}.dyx-sidebar-trigger-count{min-width:17px;height:17px;padding:0 5px;display:grid;place-items:center;border-radius:999px;color:#fff;background:#e5484d;font-size:10px;font-weight:700}.dyx-sidebar-trigger:not([data-wide='true']) .dyx-sidebar-trigger-count{position:absolute;right:2px;top:1px}",
-  ".dyx-shell{position:absolute;inset:0;display:grid;grid-template-rows:auto minmax(0,1fr);overflow:hidden;background:var(--dyx-bg)}",
+  ".dyx-shell{position:absolute;inset:0;display:grid;grid-template-rows:auto minmax(0,1fr);overflow:hidden;padding-top:var(--dyx-titlebar-top,0px);background:var(--dyx-bg)}",
   ".dyx-hidden{display:none!important}",
   ".dyx-head{display:flex;align-items:center;gap:12px;min-height:56px;padding:10px 14px 10px 18px;background:transparent}",
   ".dyx-logo{width:34px;height:34px;flex:none;display:grid;place-items:center;border-radius:11px;color:#fff;background:linear-gradient(135deg,#5b8dff,#2f6bed);font-size:15px;font-weight:700;box-shadow:0 4px 12px rgba(47,107,237,.28)}",
-  ".dyx-head-copy{min-width:0;flex:1}.dyx-head-copy strong{display:block;font-size:14.5px;font-weight:650;line-height:1.35}.dyx-head-copy span{display:block;color:var(--dyx-muted);font-size:12px;line-height:1.4;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}",
+  ".dyx-head-copy{min-width:0;flex:1}.dyx-head-copy strong{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14.5px;font-weight:650;line-height:1.35}.dyx-head-copy span{display:block;color:var(--dyx-muted);font-size:12px;line-height:1.4;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}",
   ".dyx-body{min-height:0;display:grid;grid-template-rows:minmax(0,1fr)}",
   // 页签：顶栏内的胶囊组，无外框；选中项为品牌色弱衬底胶囊。
   ".dyx-nav{display:flex;flex:none;gap:4px;padding:0;border:0;background:transparent}",
@@ -64,7 +70,7 @@ var CSS = [
   ".dyx-page{margin-top:12px;display:flex;justify-content:flex-end;align-items:center;gap:8px;color:var(--dyx-muted);font-size:12px}.dyx-page span{white-space:nowrap}",
   ".dyx-empty{padding:40px 16px;text-align:center;color:var(--dyx-muted);font-size:13px}.dyx-empty strong{display:block;margin-bottom:4px;color:var(--dyx-text);font-size:14px;font-weight:600}",
   ".dyx-attachments{display:grid;gap:7px}.dyx-attachment{display:flex;align-items:center;gap:8px;min-width:0;padding:8px 10px;border:0;border-radius:11px;background:var(--dyx-panel2)}.dyx-attachment-name{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.dyx-attachment-size{flex:none;color:var(--dyx-muted);font-size:12px}.dyx-attachment .dyx-btn{flex:none}",
-  ".dyx-drawer{position:absolute;inset:0;z-index:30;overflow:hidden;background:var(--dyx-bg);animation:dyx-slide-in .18s ease-out}@keyframes dyx-slide-in{from{transform:translateX(20px);opacity:.6}to{transform:none;opacity:1}}",
+  ".dyx-drawer{position:absolute;inset:var(--dyx-titlebar-top,0px) 0 0 0;z-index:30;overflow:hidden;background:var(--dyx-bg);animation:dyx-slide-in .18s ease-out}@keyframes dyx-slide-in{from{transform:translateX(20px);opacity:.6}to{transform:none;opacity:1}}",
   ".dyx-modal{width:100%;height:100%;display:grid;grid-template-rows:auto minmax(0,1fr) auto;overflow:hidden;background:var(--dyx-panel)}",
   ".dyx-modal-head,.dyx-modal-foot{padding:13px 18px;display:flex;align-items:center;justify-content:space-between;gap:12px}.dyx-modal-head{border-bottom:1px solid var(--dyx-line)}.dyx-modal-head h3{margin:0;font-size:15px;font-weight:650}.dyx-modal-foot{border-top:1px solid var(--dyx-line);justify-content:flex-end}.dyx-modal-body{padding:18px;overflow:auto;scrollbar-width:thin;scrollbar-color:var(--dyx-line-strong) transparent}.dyx-form{display:grid;gap:13px}.dyx-two{display:grid;grid-template-columns:1fr 1fr;gap:10px}",
   ".dyx-detail-title{display:flex;align-items:flex-start;gap:10px;margin-bottom:12px}.dyx-detail-title h2{margin:0;font-size:16px;font-weight:650;line-height:1.45}.dyx-meta{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:9px;margin:12px 0}.dyx-meta div{padding:9px 12px;border-radius:11px;background:var(--dyx-panel2);font-size:13px}.dyx-meta small{display:block;margin-bottom:1px;color:var(--dyx-muted);font-size:11.5px}",
@@ -78,11 +84,11 @@ var CSS = [
   ".dyx-inline-status{width:150px;min-height:29px;padding:3px 26px 3px 10px;border:1.5px solid transparent;border-radius:9px;font-size:12px;transition:border-color .15s,background .15s}.dyx-inline-status:focus{border-color:color-mix(in srgb,var(--dyx-brand) 45%,transparent);box-shadow:0 0 0 3px var(--dyx-brand-weak)}.dyx-status-pending{color:var(--dyx-status-pending);background:var(--dyx-status-pending-bg)}.dyx-status-processing{color:var(--dyx-status-processing);background:var(--dyx-status-processing-bg)}.dyx-status-reopened{color:var(--dyx-status-reopened);background:var(--dyx-status-reopened-bg)}",
   // 提示条不拦截点击（pointer-events:none），并放在左下角，避免盖住弹窗右上角的 × 和底部“关闭”按钮。
   ".dyx-toast-wrap{position:absolute;z-index:60;left:14px;bottom:14px;display:grid;gap:8px;pointer-events:none}.dyx-toast{max-width:340px;padding:10px 14px;border:0;border-radius:12px;background:var(--dyx-panel);box-shadow:var(--dyx-shadow);font-size:13px}.dyx-toast.error{color:var(--dyx-danger)}",
-  ".dyx-global-notice{position:fixed;z-index:2147483000;right:22px;top:22px;width:min(380px,calc(100vw - 44px));padding:14px 16px;border:0;border-radius:14px;color:var(--dyx-text);background:var(--dyx-panel);box-shadow:var(--dyx-shadow);font:13.5px/1.55 -apple-system,BlinkMacSystemFont,'Segoe UI','PingFang SC','Microsoft YaHei',sans-serif;animation:dyx-slide-in .18s ease-out}.dyx-global-notice strong{display:block;margin-bottom:2px;font-size:14px;font-weight:650}.dyx-global-notice span{display:block;color:var(--dyx-muted);font-size:12.5px}.dyx-global-notice-actions{margin-top:10px;display:flex;justify-content:flex-end;gap:8px}.dyx-global-notice-actions button{min-height:29px;padding:4px 12px;border:0;border-radius:9px;color:var(--dyx-text);background:var(--dyx-tag);cursor:pointer;font:inherit;font-size:12.5px}.dyx-global-notice-actions button:hover{background:var(--dyx-hover)}.dyx-global-notice-actions button.primary{color:#fff;background:var(--dyx-brand-solid)}",
+  ".dyx-global-notice{position:fixed;z-index:2147483000;right:22px;top:calc(22px + var(--dyx-titlebar-top,0px));width:min(380px,calc(100vw - 44px));padding:14px 16px;border:0;border-radius:14px;color:var(--dyx-text);background:var(--dyx-panel);box-shadow:var(--dyx-shadow);font:13.5px/1.55 -apple-system,BlinkMacSystemFont,'Segoe UI','PingFang SC','Microsoft YaHei',sans-serif;animation:dyx-slide-in .18s ease-out}.dyx-global-notice strong{display:block;margin-bottom:2px;font-size:14px;font-weight:650}.dyx-global-notice span{display:block;color:var(--dyx-muted);font-size:12.5px}.dyx-global-notice-actions{margin-top:10px;display:flex;justify-content:flex-end;gap:8px}.dyx-global-notice-actions button{min-height:29px;padding:4px 12px;border:0;border-radius:9px;color:var(--dyx-text);background:var(--dyx-tag);cursor:pointer;font:inherit;font-size:12.5px}.dyx-global-notice-actions button:hover{background:var(--dyx-hover)}.dyx-global-notice-actions button.primary{color:#fff;background:var(--dyx-brand-solid)}",
   ".dyx-loading{opacity:.6;pointer-events:none}.dyx-stale{margin-bottom:10px;padding:9px 12px;border-radius:11px;color:var(--dyx-warn);background:var(--dyx-warn-weak);font-size:12.5px}",
   // 缺陷图片：点击全屏预览（暗色遮罩层），右键自定义菜单（预览/复制/下载）。
   ".dyx-rich img{cursor:zoom-in}",
-  ".dyx-lightbox{position:fixed;inset:0;z-index:2147483600;display:flex;flex-direction:column;background:rgba(9,12,20,.88);animation:dyx-fade-in .16s ease-out}",
+  ".dyx-lightbox{position:fixed;inset:var(--dyx-titlebar-top,0px) 0 0 0;z-index:2147483600;display:flex;flex-direction:column;background:rgba(9,12,20,.88);animation:dyx-fade-in .16s ease-out}",
   ".dyx-lightbox-bar{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 16px;flex:none}",
   ".dyx-lightbox-bar strong{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#eef2f9;font-size:13px;font-weight:600}",
   ".dyx-lightbox-actions{display:flex;flex:none;gap:8px}",
@@ -236,6 +242,37 @@ function rpc(method, args) {
       if (!response.ok || !payload.ok) throw new Error(payload.message || ("请求失败（HTTP " + response.status + "）"));
       return payload.data;
     });
+  });
+}
+
+// —— 宿主设备统一判定 ——————————————————————————————————————————————
+// 设备平台只在这里判定一次，各处平台差异逻辑（标题栏避让等）统一取 resolveHostPlatform()
+// 的结果，不要在各自实现里重复判断。判定来源与原生通知一致：服务端通知渠道检测用的
+// process.platform，经 clipboard.status 取回；仅桌面壳（Electron UA）请求，纯浏览器
+// 预览没有原生窗口框，平台留空、不做任何平台特化；RPC 不可用时退回 UA 猜测。
+var hostPlatform = { value: "", ready: null };
+function resolveHostPlatform() {
+  if (hostPlatform.ready) return hostPlatform.ready;
+  var ua = (typeof navigator !== "undefined" && navigator.userAgent) || "";
+  var guess = /\bElectron\b/.test(ua)
+    ? (/\bWindows NT\b/.test(ua) ? "win32" : /\bMac OS X\b|\bMacintosh\b/.test(ua) ? "darwin" : "")
+    : "";
+  if (!guess) { hostPlatform.ready = Promise.resolve(""); return hostPlatform.ready; }
+  hostPlatform.ready = rpc("clipboard.status")
+    .then(function (result) { return String((result && result.platform) || "").toLowerCase() || guess; })
+    .catch(function () { return guess; })
+    .then(function (platform) { hostPlatform.value = platform; return platform; });
+  return hostPlatform.ready;
+}
+
+// Windows 宿主主窗口顶部是原生标题栏：全宽拖拽条 + 右上角最小化/最大化/关闭按钮（高 40px），
+// 面板画在其上会挡住页签与关闭按钮；Mac 红绿灯在左上角且无拖拽条，不受影响。
+// Windows 下把 --dyx-titlebar-top 写在 documentElement 上，面板、弹窗、图片预览
+// 整体下移让出标题栏；其余平台不写，各处按 0 处理。
+var WINDOWS_TITLEBAR_OFFSET = "40px";
+function applyPlatformLayout() {
+  return resolveHostPlatform().then(function (platform) {
+    if (platform === "win32") document.documentElement.style.setProperty("--dyx-titlebar-top", WINDOWS_TITLEBAR_OFFSET);
   });
 }
 
@@ -2275,6 +2312,7 @@ function apply(ctx) {
   var existingStyle = document.getElementById(STYLE_ID);
   var style = existingStyle || node("style");
   if (!existingStyle) { style.id = STYLE_ID; style.textContent = CSS; document.head.append(style); }
+  applyPlatformLayout();
 
   var hasNativeSurface = Boolean(
     ReactRuntime && typeof ReactRuntime.createElement === "function" &&
@@ -2485,6 +2523,7 @@ function apply(ctx) {
     restoreWorkspaceFrame();
     window.removeEventListener("resize", onWindowResize);
     document.documentElement.classList.remove("dyx-resizing");
+    document.documentElement.style.removeProperty("--dyx-titlebar-top");
     closeHostDetails();
     if (!existingStyle) style.remove();
   }; }, "dsh-yunxiao: reserved right workspace");
