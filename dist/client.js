@@ -1877,7 +1877,8 @@ function createWorkspace(onRequestClose, notifier, services) {
     root = node("div", "dyx-root"); root.id = ROOT_ID;
     shell = node("div", "dyx-shell");
     var head = node("header", "dyx-head"); var logo = node("div", "dyx-logo", "云"); var copy = node("div", "dyx-head-copy"); copy.append(node("strong", "", "云效工作台")); subtitle = node("span", "", "正在读取配置…"); copy.append(subtitle);
-    var closeButton = button("×", "dyx-close", close); closeButton.setAttribute("aria-label", "关闭云效工作台");
+    var closeButton = null;
+    if (typeof onRequestClose === "function") { closeButton = button("×", "dyx-close", close); closeButton.setAttribute("aria-label", "关闭云效工作台"); }
     head.append(logo, copy);
     var body = node("div", "dyx-body"); var nav = node("nav", "dyx-nav");
     // 页签按使用频率排序：缺陷、流水线为工作区，账号/项目等配置收敛到设置页。
@@ -1885,7 +1886,7 @@ function createWorkspace(onRequestClose, notifier, services) {
       var tab = node("button", item[0] === state.tab ? "active" : ""); tab.type = "button"; tab.append(node("span", "", item[1])); tab.addEventListener("click", function () { setTab(item[0]); }); navButtons[item[0]] = tab; nav.append(tab);
     });
     // 布局：页签收进顶栏，与标题同一行，主体区整栏留给内容。
-    main = node("main", "dyx-main"); head.append(nav, closeButton); body.append(main); shell.append(head, body); root.append(shell); (container || document.body).append(root);
+    main = node("main", "dyx-main"); head.append(nav); if (closeButton) head.append(closeButton); body.append(main); shell.append(head, body); root.append(shell); (container || document.body).append(root);
     if (notifier) unsubscribeNotifier = notifier.subscribe(function () { if (root && state.tab === "defects") render(); });
     render();
     loadState().then(function () {
@@ -2308,17 +2309,32 @@ function base64ToFile(image) {
   return new File([bytes], image.name || "缺陷图片." + extension, { type: image.mediaType || "image/png" });
 }
 
+function dyxTabIcon(size) {
+  return ReactRuntime.createElement("span", {
+    style: {
+      display: "inline-grid",
+      placeItems: "center",
+      width: size + "px",
+      height: size + "px",
+      borderRadius: "5px",
+      background: "linear-gradient(135deg,#5b7cfa,#2f4bd6)",
+      color: "#fff",
+      fontSize: Math.max(8, Math.round(size * 0.42)) + "px",
+      fontWeight: 700,
+      lineHeight: 1
+    }
+  }, "云");
+}
+
 function apply(ctx) {
   var existingStyle = document.getElementById(STYLE_ID);
   var style = existingStyle || node("style");
   if (!existingStyle) { style.id = STYLE_ID; style.textContent = CSS; document.head.append(style); }
   applyPlatformLayout();
 
-  var hasNativeSurface = Boolean(
-    ReactRuntime && typeof ReactRuntime.createElement === "function" &&
-    ctx.slots && ctx.layout
-  );
-  if (!hasNativeSurface) {
+  var canRender = Boolean(ReactRuntime && typeof ReactRuntime.createElement === "function");
+  if (!canRender) {
+    // 宿主里没有 React 时退化为独立预览，便于单独调试界面。
     var previewWorkspace = null;
     var previewNotifier = createDefectNotifier({
       onOpen: function (items) { if (previewWorkspace) previewWorkspace.openNotifiedDefects(items); }
@@ -2332,90 +2348,31 @@ function apply(ctx) {
     return;
   }
 
-  var panelOpen = false;
-  var panelListeners = new Set();
-  var workspaceFrame = null;
-  var preferredPanelWidth = readPanelWidth();
-  var panelWidth = clampPanelWidth(preferredPanelWidth);
-  function applyPanelWidth(value, persist) {
-    panelWidth = clampPanelWidth(value);
-    if (workspaceFrame) workspaceFrame.style.setProperty("--dyx-workspace-width", panelWidth + "px");
-    // 兜底：即使没找到宿主网格 frame，也把变量写在面板自身上，保证拖拽始终生效。
-    if (activePanelElement) activePanelElement.style.setProperty("--dyx-workspace-width", panelWidth + "px");
-    if (persist) {
-      preferredPanelWidth = panelWidth;
-      savePanelWidth(panelWidth);
-    }
-    return panelWidth;
-  }
-  function widenWorkspaceFrame() {
-    requestAnimationFrame(function () {
-      var overlay = document.querySelector("[data-shell-overlay]");
-      var frame = overlay && overlay.parentElement;
-      if (!frame) return;
-      var match = String(frame.style.gridTemplateColumns || "").match(/^([\d.]+px)/);
-      frame.style.setProperty("--dyx-sidebar-track", match ? match[1] : "280px");
-      frame.style.setProperty("--dyx-workspace-width", panelWidth + "px");
-      frame.setAttribute("data-dyx-workspace-open", "true");
-      workspaceFrame = frame;
-    });
-  }
-  function restoreWorkspaceFrame() {
-    if (!workspaceFrame) return;
-    workspaceFrame.removeAttribute("data-dyx-workspace-open");
-    workspaceFrame.style.removeProperty("--dyx-sidebar-track");
-    workspaceFrame.style.removeProperty("--dyx-workspace-width");
-    workspaceFrame = null;
-  }
-  // 新版宿主布局（rightbar 轨道模型）已移除 openDetails/closeDetails，
-  // 这里只做特性探测：老宿主仍让位 details 面板，新宿主靠 grid 覆盖直接停靠。
-  function openHostDetails() {
-    if (typeof ctx.layout.openDetails === "function") ctx.layout.openDetails();
-  }
-  function closeHostDetails() {
-    if (typeof ctx.layout.closeDetails === "function") ctx.layout.closeDetails();
-  }
-  function setPanelOpen(open) {
-    var next = Boolean(open);
-    if (panelOpen !== next) {
-      panelOpen = next;
-      panelListeners.forEach(function (listener) { listener(panelOpen); });
-    }
-    if (panelOpen) { openHostDetails(); widenWorkspaceFrame(); }
-    else { restoreWorkspaceFrame(); closeHostDetails(); }
-  }
   var activeWorkspace = null;
-  var activePanelElement = null;
   var pendingNoticeItems = [];
+
   function openNotifiedItems(items) {
     pendingNoticeItems = (items || []).slice();
-    setPanelOpen(true);
+    if (ctx.betterSidebar && typeof ctx.betterSidebar.openTab === "function") {
+      try { ctx.betterSidebar.openTab({ type: "dsh-yunxiao" }); } catch (error) {}
+    }
     if (activeWorkspace) {
       var nextItems = pendingNoticeItems;
       pendingNoticeItems = [];
       activeWorkspace.openNotifiedDefects(nextItems);
     }
   }
+
   var notifier = createDefectNotifier({ onOpen: openNotifiedItems });
   notifier.start();
 
-  function RightWorkspace() {
-    var openState = ReactRuntime.useState(panelOpen);
-    var open = openState[0];
-    var setOpen = openState[1];
+  function YunxiaoTabView() {
     var hostRef = ReactRuntime.useRef(null);
-    var panelRef = ReactRuntime.useRef(null);
     ReactRuntime.useEffect(function () {
-      panelListeners.add(setOpen);
-      return function () { panelListeners.delete(setOpen); };
-    }, []);
-    ReactRuntime.useEffect(function () {
-      if (!open || !hostRef.current) return;
-      var workspace = createWorkspace(function () { setPanelOpen(false); }, notifier, ctx);
+      if (!hostRef.current) return undefined;
+      var workspace = createWorkspace(null, notifier, ctx);
       activeWorkspace = workspace;
       workspace.mount(hostRef.current);
-      activePanelElement = panelRef.current;
-      raiseWorkspacePanel(activePanelElement);
       if (pendingNoticeItems.length) {
         var nextItems = pendingNoticeItems;
         pendingNoticeItems = [];
@@ -2423,113 +2380,40 @@ function apply(ctx) {
       }
       return function () {
         if (activeWorkspace === workspace) activeWorkspace = null;
-        if (activePanelElement === panelRef.current) activePanelElement = null;
         workspace.dispose();
       };
-    }, [open]);
-    if (!open) return null;
-    function beginResize(event) {
-      if (event.button !== undefined && event.button !== 0) return;
-      event.preventDefault();
-      var handle = event.currentTarget;
-      var startX = event.clientX;
-      var startWidth = panelWidth;
-      handle.classList.add("active");
-      document.documentElement.classList.add("dyx-resizing");
-      function move(moveEvent) {
-        applyPanelWidth(startWidth + startX - moveEvent.clientX, false);
-        handle.setAttribute("aria-valuenow", String(panelWidth));
-      }
-      function finish() {
-        window.removeEventListener("pointermove", move);
-        window.removeEventListener("pointerup", finish);
-        window.removeEventListener("pointercancel", finish);
-        handle.classList.remove("active");
-        document.documentElement.classList.remove("dyx-resizing");
-        applyPanelWidth(panelWidth, true);
-      }
-      window.addEventListener("pointermove", move);
-      window.addEventListener("pointerup", finish);
-      window.addEventListener("pointercancel", finish);
-    }
-    function resizeByKeyboard(event) {
-      var delta = event.key === "ArrowLeft" ? 20 : event.key === "ArrowRight" ? -20 : 0;
-      if (!delta && event.key !== "Home") return;
-      event.preventDefault();
-      var next = event.key === "Home" ? DEFAULT_PANEL_WIDTH : panelWidth + delta;
-      applyPanelWidth(next, true);
-      event.currentTarget.setAttribute("aria-valuenow", String(panelWidth));
-    }
-    return ReactRuntime.createElement("div", { ref: panelRef, className: "dyx-right-panel" },
-      ReactRuntime.createElement("div", {
-        className: "dyx-resize-handle",
-        role: "separator",
-        tabIndex: 0,
-        "aria-label": "调整云效工作台宽度",
-        "aria-orientation": "vertical",
-        "aria-valuemin": MIN_PANEL_WIDTH,
-        "aria-valuemax": MAX_PANEL_WIDTH,
-        "aria-valuenow": panelWidth,
-        onPointerDown: beginResize,
-        onKeyDown: resizeByKeyboard
-      }),
-      ReactRuntime.createElement("div", { ref: hostRef, className: "dyx-slot-host" }));
-  }
-
-  function onWindowResize() { applyPanelWidth(preferredPanelWidth, false); }
-  window.addEventListener("resize", onWindowResize);
-
-  function SidebarTrigger(props) {
-    var wide = Boolean(props && props.wide);
-    var countState = ReactRuntime.useState(notifier.snapshot().lastResultCount);
-    var count = countState[0];
-    var setCount = countState[1];
-    ReactRuntime.useEffect(function () {
-      return notifier.subscribe(function (value) { setCount(value.lastResultCount); });
     }, []);
-    return ReactRuntime.createElement("button", {
-      type: "button",
-      className: "dyx-sidebar-trigger",
-      "data-wide": wide ? "true" : "false",
-      "aria-label": "打开云效工作台",
-      title: wide ? undefined : "云效工作台",
-      // 面板已打开时再次点击：重新置顶，从另一插件的面板下面翻上来。
-      onClick: function () {
-        setPanelOpen(true);
-        if (activePanelElement) raiseWorkspacePanel(activePanelElement);
-      }
-    },
-    ReactRuntime.createElement("span", { className: "dyx-sidebar-trigger-mark", "aria-hidden": "true" }, "云"),
-    wide ? ReactRuntime.createElement("span", null, "云效工作台") : null,
-    count ? ReactRuntime.createElement("span", { className: "dyx-sidebar-trigger-count", "aria-label": "当前 " + count + " 条未处理缺陷" }, count > 99 ? "99+" : String(count)) : null);
+    return ReactRuntime.createElement("div", {
+      ref: hostRef,
+      className: "dyx-slot-host",
+      style: { width: "100%", height: "100%", minHeight: 0 }
+    });
   }
 
-  ctx.slots.inject("sidebar.footer.action", function () { return ctx.slots.register({
-    name: "sidebar.footer.action",
-    id: "dsh-yunxiao",
-    label: "云效工作台"
-  }, SidebarTrigger); });
-
-  ctx.slots.inject("shell.overlay", function () { return ctx.slots.register({
-    name: "shell.overlay",
-    id: "dsh-yunxiao-workspace",
-    label: "云效工作台"
-  }, RightWorkspace); });
+  ctx.effect(function () {
+    return ctx.betterSidebar.registerTab({
+      id: "dsh-yunxiao",
+      title: "云效工作台",
+      description: "云效账号、项目、缺陷与流水线",
+      order: 122,
+      single: true,
+      icon: function (size) { return dyxTabIcon(size); },
+      badge: function () {
+        var count = Number(notifier.snapshot().lastResultCount) || 0;
+        return count > 0 ? (count > 99 ? "99+" : count) : null;
+      },
+      component: YunxiaoTabView
+    });
+  }, "dsh-yunxiao: sidebar tab");
 
   ctx.effect(function () { return function () {
-    panelOpen = false;
-    panelListeners.clear();
     notifier.dispose();
-    restoreWorkspaceFrame();
-    window.removeEventListener("resize", onWindowResize);
-    document.documentElement.classList.remove("dyx-resizing");
     document.documentElement.style.removeProperty("--dyx-titlebar-top");
-    closeHostDetails();
     if (!existingStyle) style.remove();
-  }; }, "dsh-yunxiao: reserved right workspace");
+  }; }, "dsh-yunxiao: cleanup");
 }
 
 exports.apply = apply;
-exports.inject = ["slots", "layout", "sessions", "workspaces"];
+exports.inject = ["betterSidebar", "sessions", "workspaces"];
 return module.exports;
 } });
