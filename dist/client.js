@@ -1890,7 +1890,6 @@ function createWorkspace(onRequestClose, notifier, services) {
     subtitle = node("span", "dyx-status", "正在读取配置…");
     var closeButton = null;
     if (typeof onRequestClose === "function") { closeButton = button("×", "dyx-close", close); closeButton.setAttribute("aria-label", "关闭云效工作台"); }
-    head.append(logo, copy);
     var body = node("div", "dyx-body"); var nav = node("nav", "dyx-nav");
     // 页签按使用频率排序：缺陷、流水线为工作区，账号/项目等配置收敛到设置页。
     [["defects", "缺陷"], ["pipelines", "流水线"], ["overview", "设置"]].forEach(function (item) {
