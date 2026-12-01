@@ -100,6 +100,16 @@ var CSS = [
   ".dyx-ctxmenu button{display:block;width:100%;min-height:29px;padding:5px 11px;border:0;border-radius:8px;background:transparent;color:var(--dyx-text);cursor:pointer;text-align:left;font:inherit;font-size:12.5px}",
   ".dyx-ctxmenu button:hover{background:var(--dyx-hover)}",
   "@keyframes dyx-fade-in{from{opacity:0}to{opacity:1}}",
+  // Tab 页面布局：铺满面板、内容全宽，纵向滚动交给主体；顶部改为紧凑工具栏（状态 + 页签），
+  // 不再沿用浮层式的大头部（Tab 标题已由侧边栏标签承担）。
+  ".dyx-root{display:flex;flex-direction:column;height:100%;min-height:0;overflow:hidden}",
+  ".dyx-shell{position:relative;inset:auto;flex:1;min-height:0;display:flex;flex-direction:column;grid-template-rows:none;padding-top:0}",
+  ".dyx-head{flex:none;min-height:0;flex-wrap:wrap;gap:8px 10px;padding:10px 14px;background:var(--dyx-bg);border-bottom:1px solid var(--dyx-line)}",
+  ".dyx-status{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--dyx-muted);font-size:12.5px;line-height:1.5}",
+  ".dyx-head .dyx-nav{margin-left:auto;flex-wrap:wrap;justify-content:flex-end}",
+  ".dyx-body{flex:1;min-height:0;display:flex;flex-direction:column;grid-template-rows:none}",
+  ".dyx-main{flex:1;min-height:0;width:100%;overflow:auto}",
+  ".dyx-section{width:100%;max-width:none;margin:0}",
   "@container(max-width:430px){.dyx-main{padding:12px 14px 20px}.dyx-notify-grid,.dyx-project-row{grid-template-columns:1fr}.dyx-defect-filters .dyx-field{width:140px}.dyx-pipeline-filters .dyx-field{width:150px}.dyx-defect-row .dyx-inline-status{width:88px}.dyx-defect-row-assignee{max-width:96px}.dyx-title{display:block}.dyx-title>.dyx-btn,.dyx-title>.dyx-actions{margin-top:8px}.dyx-modal-body{padding:12px}.dyx-head{flex-wrap:wrap;gap:8px;padding:8px 10px 8px 14px}.dyx-nav{order:3;width:100%}.dyx-nav button{flex:1;min-height:30px;padding:5px 10px;font-size:12.5px}.dyx-status-row{align-items:stretch;flex-direction:column}.dyx-status-row .dyx-field{min-width:0;width:auto}}",
   "@media(max-width:760px){.dyx-preview-host{inset:0;width:100%;border-radius:0}}"
 ].join("");
@@ -1876,7 +1886,8 @@ function createWorkspace(onRequestClose, notifier, services) {
   function mount(container) {
     root = node("div", "dyx-root"); root.id = ROOT_ID;
     shell = node("div", "dyx-shell");
-    var head = node("header", "dyx-head"); var logo = node("div", "dyx-logo", "云"); var copy = node("div", "dyx-head-copy"); copy.append(node("strong", "", "云效工作台")); subtitle = node("span", "", "正在读取配置…"); copy.append(subtitle);
+    var head = node("header", "dyx-head");
+    subtitle = node("span", "dyx-status", "正在读取配置…");
     var closeButton = null;
     if (typeof onRequestClose === "function") { closeButton = button("×", "dyx-close", close); closeButton.setAttribute("aria-label", "关闭云效工作台"); }
     head.append(logo, copy);
@@ -1886,7 +1897,7 @@ function createWorkspace(onRequestClose, notifier, services) {
       var tab = node("button", item[0] === state.tab ? "active" : ""); tab.type = "button"; tab.append(node("span", "", item[1])); tab.addEventListener("click", function () { setTab(item[0]); }); navButtons[item[0]] = tab; nav.append(tab);
     });
     // 布局：页签收进顶栏，与标题同一行，主体区整栏留给内容。
-    main = node("main", "dyx-main"); head.append(nav); if (closeButton) head.append(closeButton); body.append(main); shell.append(head, body); root.append(shell); (container || document.body).append(root);
+    main = node("main", "dyx-main"); head.append(subtitle, nav); if (closeButton) head.append(closeButton); body.append(main); shell.append(head, body); root.append(shell); (container || document.body).append(root);
     if (notifier) unsubscribeNotifier = notifier.subscribe(function () { if (root && state.tab === "defects") render(); });
     render();
     loadState().then(function () {
